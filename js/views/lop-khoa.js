@@ -65,6 +65,7 @@ function classesSection(classes, enrollments, current, refresh, accounts) {
       const nameCell = h('td');
       nameCell.append(button(c.name, 'link', () => classDialog(c, refresh, accounts)));
       if (!c.active) nameCell.append(h('span', 'pill pill--muted pill--sm', 'Đã ngừng'));
+      if (!c.bank_account_id) nameCell.append(h('span', 'pill pill--warning pill--sm', 'Chưa chọn tài khoản'));
       tr.append(
         nameCell,
         h('td', 'hide-sm', String(c.grade)),
@@ -94,13 +95,13 @@ function classDialog(cls, refresh, accounts) {
   const grade = select('grade', [8, 9, 10, 11, 12].map((g) => [String(g), `Khối ${g}`]), String(cls?.grade ?? 9));
   const mode = select('mode', [['offline', 'Offline (học tại lớp)'], ['online', 'Online (Zoom)']], cls?.mode ?? 'offline');
   const days = chipGroup(WEEKDAYS.map((n) => [String(n), WEEKDAY_LABELS[n]]), (cls?.weekdays ?? []).map(String));
-  const account = select('account', accounts.map((a) => [a.id, `${a.label} · ${a.account_no}`]), cls?.bank_account_id ?? accounts[0]?.id);
+  const account = select('account', [['', '— Chưa chọn —'], ...accounts.map((a) => [a.id, `${a.label} · ${a.account_no}`])], cls?.bank_account_id ?? '');
   d.body.append(
     field('Tên lớp', name),
     field('Khối', grade),
     field('Hình thức chính của lớp', mode, 'Chỉ để tham khảo. Hình thức học của từng em đặt ở màn hình Học sinh.'),
     group('Thứ có tiết', days.el, 'Chỉ điểm danh được vào đúng các thứ này; lớp chưa chọn thứ nào thì chưa điểm danh được.'),
-    field('Tài khoản nhận học phí', account, accounts.length ? 'Thêm hoặc sửa tài khoản ở màn hình Cài đặt. Em học nhiều lớp thì hóa đơn dùng tài khoản của lớp em học nhiều buổi nhất trong tháng.' : 'Chưa có tài khoản nào. Thêm ở màn hình Cài đặt trước.'),
+    field('Tài khoản nhận học phí', account, accounts.length ? 'Thêm hoặc sửa tài khoản ở màn hình Cài đặt. Chưa chọn thì chưa chốt tháng được. Em học nhiều lớp thì hóa đơn dùng tài khoản của lớp em học nhiều buổi nhất trong tháng.' : 'Chưa có tài khoản nào. Thêm ở màn hình Cài đặt, sau đó quay lại chọn cho lớp. Chưa chọn thì chưa chốt tháng được.'),
   );
 
   let active;
@@ -115,10 +116,9 @@ function classDialog(cls, refresh, accounts) {
       grade: Number(grade.value),
       mode: mode.value,
       weekdays: days.values().map(Number),
-      bank_account_id: account.value,
+      bank_account_id: account.value || null,
     };
     if (!row.name) throw new Error('Nhập tên lớp.');
-    if (!row.bank_account_id) throw new Error('Chọn tài khoản nhận học phí. Nếu chưa có, thêm ở màn hình Cài đặt.');
     if (cls) {
       row.active = active.box.checked;
       await q(db.from('classes').update(row).eq('id', cls.id));
