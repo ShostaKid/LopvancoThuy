@@ -1,0 +1,8 @@
+.git
+.github
+db
+wrangler.jsonc
+.assetsignore
+README.md
+SPEC.md
+node_modules
