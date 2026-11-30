@@ -5,7 +5,7 @@ import { h } from '../dom.js';
 import { q, loadBankAccounts, loadClasses } from '../data.js';
 import { formatMoney } from '../format.js';
 import { BANKS, bankName } from '../banks.js';
-import { openDialog, button, busy, field, input, select, callout, toast, confirmDialog } from '../ui.js';
+import { openDialog, button, busy, field, input, select, callout, toast, confirmDialog, checkbox } from '../ui.js';
 
 const OTHER = 'other';
 
@@ -141,18 +141,24 @@ export async function renderCaiDat(el, ctx) {
   fee.inputMode = 'numeric';
   fee.disabled = !editable;
   const card = h('div', 'card');
-  card.append(field('Giá mặc định mỗi buổi (đồng)', fee, 'Chỉ áp dụng cho các buổi điểm danh từ nay trở đi. Buổi đã điểm danh giữ giá cũ.'));
+  card.append(field('Giá mặc định mỗi buổi (đồng)', fee, 'Giá được ghi vào từng buổi lúc điểm danh lần đầu. Buổi thuộc tháng đã chốt luôn giữ giá cũ.'));
   if (editable) {
+    const applyOpen = checkbox('Áp dụng luôn cho các buổi đã điểm danh ở tháng chưa chốt', true);
     const error = h('p', 'form-error');
     const save = button('Lưu giá', 'primary', () => busy(save, error, async () => {
       const value = Number(fee.value);
       if (!Number.isInteger(value) || value < 0) throw new Error('Giá mỗi buổi phải là số nguyên không âm.');
       const done = await q(db.from('settings').update({ default_fee: value }).eq('id', settings.id).select('id'));
       if (!done.length) throw new Error('Không lưu được. Chỉ Admin sửa được cài đặt.');
-      toast(`Đã lưu giá ${formatMoney(value)}/buổi.`);
+      let note = '';
+      if (applyOpen.box.checked) {
+        const n = await q(db.rpc('apply_default_fee_to_open_sessions'));
+        note = n ? ` Đã cập nhật ${n} buổi ở tháng chưa chốt.` : '';
+      }
+      toast(`Đã lưu giá ${formatMoney(value)}/buổi.${note}`);
       refresh();
     }));
-    card.append(error, save);
+    card.append(applyOpen.el, error, save);
   }
   feeSection.append(card);
 
